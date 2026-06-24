@@ -845,6 +845,19 @@ textarea:focus-visible {
   line-height: 1.35;
 }
 
+.queue-item-meta {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.queue-item-meta span {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
 .queue-item-footer {
   display: flex;
   align-items: center;

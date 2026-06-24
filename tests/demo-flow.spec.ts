@@ -18,11 +18,23 @@ test("main demo path connects user inquiry, infra handling, and Jira operation c
   await expect(page.getByText("INFRA-1024 / 自動生成件名")).toBeVisible();
   await expect(page.getByRole("heading", { name: generatedTitle })).toBeVisible();
 
+  await page.getByRole("button", { name: /自分の問い合わせ/ }).click();
+  await expect(page.getByRole("heading", { name: "自分の問い合わせ" })).toBeVisible();
+  const userCreatedTicketButton = page.getByRole("button", {
+    name: new RegExp(`INFRA-1024\\s+${generatedTitle}\\s+更新\\s+.+\\s+新規`),
+  });
+  await expect(userCreatedTicketButton).toBeVisible();
+  await expect(page.getByRole("button", { name: /INFRA-1022[\s\S]*社内Wi-Fiが断続的に切断されます[\s\S]*対応中[\s\S]*未読/ })).toBeVisible();
+  await userCreatedTicketButton.click();
+  await expect(page.getByText("INFRA-1024 / 自動生成件名")).toBeVisible();
+
   await page.getByRole("button", { name: /インフラコンソール/ }).click();
   await expect(page.getByRole("button", { name: "インフラ", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "担当者コンソール" })).toBeVisible();
 
-  const createdTicketButton = page.getByRole("button", { name: new RegExp(`INFRA-1024\\s+${generatedTitle}`) });
+  const createdTicketButton = page.getByRole("button", {
+    name: new RegExp(`INFRA-1024\\s+${generatedTitle}[\\s\\S]*佐藤 花子[\\s\\S]*(未アサイン|田中 一郎)[\\s\\S]*更新`),
+  });
   await expect(createdTicketButton).toBeVisible();
   await createdTicketButton.click();
 
@@ -33,7 +45,18 @@ test("main demo path connects user inquiry, infra handling, and Jira operation c
 
   await page.getByRole("button", { name: /自分の問い合わせ/ }).click();
   await expect(page.getByRole("button", { name: "利用者", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const unreadCreatedTicketButton = page.getByRole("button", {
+    name: new RegExp(`INFRA-1024[\\s\\S]*${generatedTitle}[\\s\\S]*対応中[\\s\\S]*未読`),
+  });
+  await expect(unreadCreatedTicketButton).toBeVisible();
+  await unreadCreatedTicketButton.click();
   await expect(page.getByText(replyBody)).toBeVisible();
+  await page.getByRole("button", { name: /自分の問い合わせ/ }).click();
+  await expect(
+    page.getByRole("button", {
+      name: new RegExp(`INFRA-1024[\\s\\S]*${generatedTitle}[\\s\\S]*対応中[\\s\\S]*未読`),
+    }),
+  ).toHaveCount(0);
 
   await page.getByRole("button", { name: /Jira運用案/ }).click();
   await expect(page.getByRole("heading", { name: "担当者側の運用範囲比較" })).toBeVisible();

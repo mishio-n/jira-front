@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell, type View } from "./components/AppShell";
 import { InfraConsole } from "./components/InfraConsole";
 import { JiraAlternative } from "./components/JiraAlternative";
@@ -8,12 +8,15 @@ import { TicketDetail } from "./components/TicketDetail";
 import { UserHome } from "./components/UserHome";
 import { UserTickets } from "./components/UserTickets";
 import { infraUsers, requesterUser, seedTickets } from "./domain/fixtures";
-import { addMessage, assignTicket, changeStatus, createTicket } from "./domain/ticketService";
+import { addMessage, assignTicket, changeStatus, createTicket, markRead } from "./domain/ticketService";
 import type { Attachment, Role, Ticket, TicketStatus } from "./domain/types";
+
+const users = [requesterUser, ...infraUsers];
 
 const viewLabels: Record<View, string> = {
   new: "新規問い合わせ",
   "user-list": "自分の問い合わせ",
+  "user-detail": "問い合わせ詳細",
   "infra-console": "インフラコンソール",
   "jira-alternative": "Jira運用案",
 };
@@ -46,6 +49,37 @@ export default function App() {
     () => tickets.filter((ticket) => ticket.requesterId === requesterUser.id),
     [tickets],
   );
+
+  function markTicketRead(ticketId: string, role: Role) {
+    setTickets((currentTickets) => {
+      const ticketIndex = currentTickets.findIndex((ticket) => ticket.id === ticketId);
+      if (ticketIndex < 0) {
+        return currentTickets;
+      }
+
+      const readTicket = markRead(currentTickets[ticketIndex], role);
+      if (readTicket === currentTickets[ticketIndex]) {
+        return currentTickets;
+      }
+
+      return currentTickets.map((ticket, index) => (index === ticketIndex ? readTicket : ticket));
+    });
+  }
+
+  useEffect(() => {
+    if (!selectedTicketId) {
+      return;
+    }
+
+    if (activeView === "user-detail") {
+      markTicketRead(selectedTicketId, "requester");
+      return;
+    }
+
+    if (activeView === "infra-console") {
+      markTicketRead(selectedTicketId, "infra");
+    }
+  }, [activeView, selectedTicketId]);
 
   function handleRoleChange(role: Role) {
     setActiveRole(role);
@@ -94,7 +128,7 @@ export default function App() {
     setTickets((currentTickets) => [newTicket, ...currentTickets]);
     setSelectedTicketId(newTicket.id);
     setActiveRole("requester");
-    setActiveView("user-list");
+    setActiveView("user-detail");
   }
 
   function updateTicket(updatedTicket: Ticket) {
@@ -139,7 +173,19 @@ export default function App() {
 
   function handleOpenTicket(ticketId: string) {
     setSelectedTicketId(ticketId);
-    setActiveView(activeRole === "infra" ? "infra-console" : "user-list");
+    if (activeRole === "infra") {
+      markTicketRead(ticketId, "infra");
+      setActiveView("infra-console");
+      return;
+    }
+
+    markTicketRead(ticketId, "requester");
+    setActiveView("user-detail");
+  }
+
+  function handleSelectInfraTicket(ticketId: string) {
+    setSelectedTicketId(ticketId);
+    markTicketRead(ticketId, "infra");
   }
 
   function renderPlaceholder() {
@@ -193,6 +239,10 @@ export default function App() {
     }
 
     if (activeView === "user-list") {
+      return <UserTickets tickets={userTickets} onOpenTicket={handleOpenTicket} />;
+    }
+
+    if (activeView === "user-detail") {
       if (selectedTicket) {
         return <TicketDetail ticket={selectedTicket} currentUser={currentUser} onReply={replyToTicket} />;
       }
@@ -206,8 +256,9 @@ export default function App() {
           tickets={tickets}
           selectedTicket={selectedTicket}
           operators={infraUsers}
+          users={users}
           currentUser={currentUser}
-          onSelectTicket={setSelectedTicketId}
+          onSelectTicket={handleSelectInfraTicket}
           onAssign={assignSelectedTicket}
           onStatusChange={changeSelectedStatus}
           onReply={replyToTicket}

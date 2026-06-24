@@ -1,4 +1,4 @@
-import type { Attachment, Ticket, TicketStatus, User } from "./types";
+import type { Attachment, Role, Ticket, TicketStatus, User } from "./types";
 
 const trailingTitleCharacters = /[。.!！?？、,\s]+$/u;
 
@@ -84,5 +84,27 @@ export function addMessage(input: {
     ],
     unreadForRequester: input.sender.role === "infra",
     unreadForInfra: input.sender.role === "requester",
+  };
+}
+
+export function markRead(ticket: Ticket, role: Role): Ticket {
+  if (role === "requester") {
+    if (!ticket.unreadForRequester) {
+      return ticket;
+    }
+
+    return {
+      ...ticket,
+      unreadForRequester: false,
+    };
+  }
+
+  if (!ticket.unreadForInfra) {
+    return ticket;
+  }
+
+  return {
+    ...ticket,
+    unreadForInfra: false,
   };
 }

@@ -6,6 +6,7 @@ import {
   changeStatus,
   createTicket,
   generateTicketTitle,
+  markRead,
 } from "./ticketService";
 
 describe("ticketService", () => {
@@ -125,5 +126,41 @@ describe("ticketService", () => {
     });
     expect(requesterReply.unreadForRequester).toBe(false);
     expect(requesterReply.unreadForInfra).toBe(true);
+  });
+
+  it("clears only the unread flag for the role that reads a ticket", () => {
+    const ticket = createTicket({
+      body: "VPNに接続できません。",
+      requester: requesterUser,
+      nextNumber: 1027,
+      attachments: [],
+      now: "2026-06-24T09:00:00.000Z",
+    });
+    const unreadForRequester = addMessage({
+      ticket,
+      sender: infraUsers[0],
+      body: "証明書を更新しました。",
+      now: "2026-06-24T09:10:00.000Z",
+    });
+    const unreadForBoth = {
+      ...unreadForRequester,
+      unreadForInfra: true,
+    };
+
+    const readByRequester = markRead(unreadForBoth, "requester");
+    const readByInfra = markRead(unreadForBoth, "infra");
+
+    expect(readByRequester).toMatchObject({
+      unreadForRequester: false,
+      unreadForInfra: true,
+    });
+    expect(readByInfra).toMatchObject({
+      unreadForRequester: true,
+      unreadForInfra: false,
+    });
+    expect(unreadForBoth).toMatchObject({
+      unreadForRequester: true,
+      unreadForInfra: true,
+    });
   });
 });

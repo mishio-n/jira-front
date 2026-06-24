@@ -7,6 +7,7 @@ type InfraConsoleProps = {
   tickets: Ticket[];
   selectedTicket?: Ticket;
   operators: User[];
+  users: User[];
   currentUser: User;
   onSelectTicket: (ticketId: string) => void;
   onAssign: (ticketId: string, assigneeId: string) => void;
@@ -23,10 +24,22 @@ const statusLabels: Record<TicketStatus, string> = {
   Done: "Done",
 };
 
+const dateFormatter = new Intl.DateTimeFormat("ja-JP", {
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function formatUpdatedAt(value: string) {
+  return dateFormatter.format(new Date(value));
+}
+
 export function InfraConsole({
   tickets,
   selectedTicket,
   operators,
+  users,
   currentUser,
   onSelectTicket,
   onAssign,
@@ -94,6 +107,10 @@ export function InfraConsole({
           <ul className="ticket-list queue-list">
             {tickets.map((ticket) => {
               const isSelected = selectedTicket?.id === ticket.id;
+              const requesterName = users.find((user) => user.id === ticket.requesterId)?.name ?? "依頼者不明";
+              const assigneeName = ticket.assigneeId
+                ? (users.find((user) => user.id === ticket.assigneeId)?.name ?? "担当者不明")
+                : "未アサイン";
 
               return (
                 <li key={ticket.id}>
@@ -105,6 +122,11 @@ export function InfraConsole({
                   >
                     <span className="ticket-key">{ticket.key}</span>
                     <strong>{ticket.title}</strong>
+                    <span className="queue-item-meta">
+                      <span>依頼者 {requesterName}</span>
+                      <span>担当者 {assigneeName}</span>
+                      <span>更新 {formatUpdatedAt(ticket.updatedAt)}</span>
+                    </span>
                     <span className="queue-item-footer">
                       <StatusBadge status={ticket.status} />
                       {ticket.unreadForInfra ? <span className="unread-indicator">対応待ち</span> : null}

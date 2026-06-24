@@ -2,7 +2,7 @@ import { ClipboardList, GitCompare, Inbox, PenLine, ServerCog, Shield, UserRound
 import type { ReactNode } from "react";
 import type { Role, User } from "../domain/types";
 
-export type View = "new" | "user-list" | "infra-console" | "jira-alternative";
+export type View = "new" | "user-list" | "user-detail" | "infra-console" | "jira-alternative";
 
 type AppShellProps = {
   activeRole: Role;
@@ -101,7 +101,7 @@ export function AppShell({
           <nav className="nav-list">
             {viewItems.map((item) => {
               const Icon = item.icon;
-              const isActive = activeView === item.view;
+              const isActive = activeView === item.view || (activeView === "user-detail" && item.view === "user-list");
 
               return (
                 <button
