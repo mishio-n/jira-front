@@ -2,8 +2,11 @@ import { useMemo, useState } from "react";
 import { AppShell, type View } from "./components/AppShell";
 import { MetaRow } from "./components/MetaRow";
 import { StatusBadge } from "./components/StatusBadge";
+import { UserHome } from "./components/UserHome";
+import { UserTickets } from "./components/UserTickets";
 import { infraUsers, requesterUser, seedTickets } from "./domain/fixtures";
-import type { Role, Ticket } from "./domain/types";
+import { createTicket } from "./domain/ticketService";
+import type { Attachment, Role, Ticket } from "./domain/types";
 
 const viewLabels: Record<View, string> = {
   new: "新規問い合わせ",
@@ -28,6 +31,20 @@ export default function App() {
     [selectedTicketId, tickets],
   );
 
+  const userTickets = useMemo(
+    () => tickets.filter((ticket) => ticket.requesterId === requesterUser.id),
+    [tickets],
+  );
+
+  const nextNumber = useMemo(
+    () =>
+      tickets.reduce((maxNumber, ticket) => {
+        const ticketNumber = Number(ticket.key.replace(/^INFRA-/u, ""));
+        return Number.isFinite(ticketNumber) ? Math.max(maxNumber, ticketNumber) : maxNumber;
+      }, 1023) + 1,
+    [tickets],
+  );
+
   function handleRoleChange(role: Role) {
     setActiveRole(role);
     setActiveView(role === "requester" ? "user-list" : "infra-console");
@@ -48,14 +65,28 @@ export default function App() {
     setSelectedTicketId(nextTicket.id);
   }
 
-  return (
-    <AppShell
-      activeRole={activeRole}
-      activeView={activeView}
-      currentUser={currentUser}
-      onRoleChange={handleRoleChange}
-      onViewChange={setActiveView}
-    >
+  function handleSubmitInquiry(body: string, attachments: Attachment[]) {
+    const newTicket = createTicket({
+      body,
+      requester: requesterUser,
+      nextNumber,
+      attachments,
+      now: new Date().toISOString(),
+    });
+
+    setTickets((currentTickets) => [newTicket, ...currentTickets]);
+    setSelectedTicketId(newTicket.id);
+    setActiveRole("requester");
+    setActiveView("user-list");
+  }
+
+  function handleOpenTicket(ticketId: string) {
+    setSelectedTicketId(ticketId);
+    setActiveView(activeRole === "infra" ? "infra-console" : "user-list");
+  }
+
+  function renderPlaceholder() {
+    return (
       <section className="panel" aria-labelledby="placeholder-title">
         <div className="panel-heading">
           <div>
@@ -89,6 +120,37 @@ export default function App() {
           </button>
         </div>
       </section>
+    );
+  }
+
+  function renderActiveView() {
+    if (activeView === "new") {
+      return (
+        <UserHome
+          currentUser={requesterUser}
+          recentTickets={userTickets.slice(0, 5)}
+          onSubmit={handleSubmitInquiry}
+          onOpenTicket={handleOpenTicket}
+        />
+      );
+    }
+
+    if (activeView === "user-list") {
+      return <UserTickets tickets={userTickets} onOpenTicket={handleOpenTicket} />;
+    }
+
+    return renderPlaceholder();
+  }
+
+  return (
+    <AppShell
+      activeRole={activeRole}
+      activeView={activeView}
+      currentUser={currentUser}
+      onRoleChange={handleRoleChange}
+      onViewChange={setActiveView}
+    >
+      {renderActiveView()}
     </AppShell>
   );
 }
