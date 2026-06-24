@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { AppShell, type View } from "./components/AppShell";
+import { InfraConsole } from "./components/InfraConsole";
 import { MetaRow } from "./components/MetaRow";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketDetail } from "./components/TicketDetail";
 import { UserHome } from "./components/UserHome";
 import { UserTickets } from "./components/UserTickets";
 import { infraUsers, requesterUser, seedTickets } from "./domain/fixtures";
-import { addMessage, createTicket } from "./domain/ticketService";
-import type { Attachment, Role, Ticket } from "./domain/types";
+import { addMessage, assignTicket, changeStatus, createTicket } from "./domain/ticketService";
+import type { Attachment, Role, Ticket, TicketStatus } from "./domain/types";
 
 const viewLabels: Record<View, string> = {
   new: "新規問い合わせ",
@@ -105,6 +106,24 @@ export default function App() {
     );
   }
 
+  function assignSelectedTicket(ticketId: string, assigneeId: string) {
+    const ticket = tickets.find((item) => item.id === ticketId);
+    if (!ticket) {
+      return;
+    }
+
+    updateTicket(assignTicket(ticket, assigneeId, new Date().toISOString()));
+  }
+
+  function changeSelectedStatus(ticketId: string, status: TicketStatus) {
+    const ticket = tickets.find((item) => item.id === ticketId);
+    if (!ticket) {
+      return;
+    }
+
+    updateTicket(changeStatus(ticket, status, new Date().toISOString()));
+  }
+
   function handleOpenTicket(ticketId: string) {
     setSelectedTicketId(ticketId);
     setActiveView(activeRole === "infra" ? "infra-console" : "user-list");
@@ -166,6 +185,21 @@ export default function App() {
       }
 
       return <UserTickets tickets={userTickets} onOpenTicket={handleOpenTicket} />;
+    }
+
+    if (activeView === "infra-console") {
+      return (
+        <InfraConsole
+          tickets={tickets}
+          selectedTicket={selectedTicket}
+          operators={infraUsers}
+          currentUser={currentUser}
+          onSelectTicket={setSelectedTicketId}
+          onAssign={assignSelectedTicket}
+          onStatusChange={changeSelectedStatus}
+          onReply={replyToTicket}
+        />
+      );
     }
 
     return renderPlaceholder();

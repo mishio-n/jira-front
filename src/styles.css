@@ -796,6 +796,80 @@ textarea:focus-visible {
   justify-self: start;
 }
 
+.console-layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.8fr) minmax(0, 1.7fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.console-layout .panel {
+  max-inline-size: none;
+}
+
+.queue-panel {
+  align-self: start;
+}
+
+.queue-list {
+  margin-block-start: 1rem;
+}
+
+.queue-item {
+  display: grid;
+  inline-size: 100%;
+  gap: 0.5rem;
+  min-block-size: 6rem;
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+}
+
+.queue-item:hover {
+  border-color: #9eb9f5;
+  background: #f8fbff;
+}
+
+.queue-item.selected {
+  border-color: var(--accent-strong);
+  background: var(--blue-bg);
+  box-shadow: inset 4px 0 0 var(--accent-strong);
+}
+
+.queue-item strong {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  line-height: 1.35;
+}
+
+.queue-item-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.compact-field {
+  align-content: start;
+}
+
+.compact-field label {
+  font-size: 0.875rem;
+}
+
+.console-empty {
+  min-block-size: 14rem;
+}
+
 @media (max-width: 800px) {
   .topbar {
     grid-template-columns: 1fr;
@@ -827,6 +901,11 @@ textarea:focus-visible {
   }
 
   .view-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .console-layout,
+  .tool-grid {
     grid-template-columns: 1fr;
   }
 
