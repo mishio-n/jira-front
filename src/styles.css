@@ -47,7 +47,7 @@ button {
 }
 
 button:focus-visible {
-  outline: 3px solid #85b8ff;
+  outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
 }
 
