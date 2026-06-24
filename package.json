@@ -9,7 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "e2e": "playwright test --pass-with-no-tests"
+    "e2e": "playwright test tests --pass-with-no-tests"
   },
   "dependencies": {
     "lucide-react": "^1.21.0",
