@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { AppShell, type View } from "./components/AppShell";
 import { InfraConsole } from "./components/InfraConsole";
+import { JiraAlternative } from "./components/JiraAlternative";
 import { MetaRow } from "./components/MetaRow";
 import { StatusBadge } from "./components/StatusBadge";
 import { TicketDetail } from "./components/TicketDetail";
@@ -212,6 +213,10 @@ export default function App() {
           onReply={replyToTicket}
         />
       );
+    }
+
+    if (activeView === "jira-alternative") {
+      return <JiraAlternative />;
     }
 
     return renderPlaceholder();
