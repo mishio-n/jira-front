@@ -51,6 +51,18 @@ export default function App() {
     setActiveView(role === "requester" ? "user-list" : "infra-console");
   }
 
+  function handleViewChange(view: View) {
+    if (view === "infra-console") {
+      setActiveRole("infra");
+    }
+
+    if (view === "new" || view === "user-list") {
+      setActiveRole("requester");
+    }
+
+    setActiveView(view);
+  }
+
   function handleRefreshSeed() {
     setTickets([...seedTickets]);
     setSelectedTicketId(seedTickets[0]?.id ?? "");
@@ -211,7 +223,7 @@ export default function App() {
       activeView={activeView}
       currentUser={currentUser}
       onRoleChange={handleRoleChange}
-      onViewChange={setActiveView}
+      onViewChange={handleViewChange}
     >
       {renderActiveView()}
     </AppShell>
