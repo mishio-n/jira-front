@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AppShell, type View } from "./components/AppShell";
 import { MetaRow } from "./components/MetaRow";
 import { StatusBadge } from "./components/StatusBadge";
@@ -15,11 +15,19 @@ const viewLabels: Record<View, string> = {
   "jira-alternative": "Jira運用案",
 };
 
+function getMaxTicketNumber(tickets: Ticket[]) {
+  return tickets.reduce((maxNumber, ticket) => {
+    const ticketNumber = Number(ticket.key.replace(/^INFRA-/u, ""));
+    return Number.isFinite(ticketNumber) ? Math.max(maxNumber, ticketNumber) : maxNumber;
+  }, 1023);
+}
+
 export default function App() {
   const [activeRole, setActiveRole] = useState<Role>("requester");
   const [activeView, setActiveView] = useState<View>("new");
   const [tickets, setTickets] = useState<Ticket[]>(seedTickets);
   const [selectedTicketId, setSelectedTicketId] = useState<string>(seedTickets[0]?.id ?? "");
+  const nextTicketNumberRef = useRef(getMaxTicketNumber(seedTickets) + 1);
 
   const currentUser = useMemo(
     () => (activeRole === "requester" ? requesterUser : infraUsers[0]),
@@ -33,15 +41,6 @@ export default function App() {
 
   const userTickets = useMemo(
     () => tickets.filter((ticket) => ticket.requesterId === requesterUser.id),
-    [tickets],
-  );
-
-  const nextNumber = useMemo(
-    () =>
-      tickets.reduce((maxNumber, ticket) => {
-        const ticketNumber = Number(ticket.key.replace(/^INFRA-/u, ""));
-        return Number.isFinite(ticketNumber) ? Math.max(maxNumber, ticketNumber) : maxNumber;
-      }, 1023) + 1,
     [tickets],
   );
 
@@ -66,6 +65,9 @@ export default function App() {
   }
 
   function handleSubmitInquiry(body: string, attachments: Attachment[]) {
+    const nextNumber = nextTicketNumberRef.current;
+    nextTicketNumberRef.current += 1;
+
     const newTicket = createTicket({
       body,
       requester: requesterUser,
