@@ -2,10 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import { AppShell, type View } from "./components/AppShell";
 import { MetaRow } from "./components/MetaRow";
 import { StatusBadge } from "./components/StatusBadge";
+import { TicketDetail } from "./components/TicketDetail";
 import { UserHome } from "./components/UserHome";
 import { UserTickets } from "./components/UserTickets";
 import { infraUsers, requesterUser, seedTickets } from "./domain/fixtures";
-import { createTicket } from "./domain/ticketService";
+import { addMessage, createTicket } from "./domain/ticketService";
 import type { Attachment, Role, Ticket } from "./domain/types";
 
 const viewLabels: Record<View, string> = {
@@ -35,7 +36,7 @@ export default function App() {
   );
 
   const selectedTicket = useMemo(
-    () => tickets.find((ticket) => ticket.id === selectedTicketId) ?? tickets[0],
+    () => tickets.find((ticket) => ticket.id === selectedTicketId),
     [selectedTicketId, tickets],
   );
 
@@ -80,6 +81,28 @@ export default function App() {
     setSelectedTicketId(newTicket.id);
     setActiveRole("requester");
     setActiveView("user-list");
+  }
+
+  function updateTicket(updatedTicket: Ticket) {
+    setTickets((currentTickets) =>
+      currentTickets.map((ticket) => (ticket.id === updatedTicket.id ? updatedTicket : ticket)),
+    );
+  }
+
+  function replyToTicket(ticketId: string, body: string) {
+    const ticket = tickets.find((item) => item.id === ticketId);
+    if (!ticket) {
+      return;
+    }
+
+    updateTicket(
+      addMessage({
+        ticket,
+        sender: currentUser,
+        body,
+        now: new Date().toISOString(),
+      }),
+    );
   }
 
   function handleOpenTicket(ticketId: string) {
@@ -138,6 +161,10 @@ export default function App() {
     }
 
     if (activeView === "user-list") {
+      if (selectedTicket) {
+        return <TicketDetail ticket={selectedTicket} currentUser={currentUser} onReply={replyToTicket} />;
+      }
+
       return <UserTickets tickets={userTickets} onOpenTicket={handleOpenTicket} />;
     }
 
