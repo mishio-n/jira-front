@@ -3,6 +3,7 @@ import {
   bigint,
   index,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
@@ -14,6 +15,7 @@ import {
 export const userRole = pgEnum("user_role", ["requester", "agent"]);
 export const ticketStatus = pgEnum("ticket_status", ["new", "in_progress", "waiting_for_user", "done"]);
 export const messageVisibility = pgEnum("message_visibility", ["public"]);
+export const requestNumberSequence = pgSequence("request_number_seq", { startWith: 1, increment: 1 });
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
