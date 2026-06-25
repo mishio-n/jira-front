@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-server
+.git
+.worktrees
+.superpowers
+playwright-report
+test-results
+coverage
+*.log
