@@ -49,14 +49,31 @@ export function computeUnread(latestMessageAt: Date | undefined, lastReadAt: Dat
   return latestMessageAt.getTime() > lastReadAt.getTime();
 }
 
-export async function createTicketRecord(input: { db: TicketServiceDb; requesterId: string; body: string }) {
+export async function createTicketRecord(input: { db: DbClient; requesterId: string; body: string }) {
   const body = normalizeTicketBody(input.body);
-  const requestNumber = await allocateRequestNumber(input.db as DbClient);
+  const requestNumber = await allocateRequestNumber(input.db);
+
+  return input.db.transaction((tx) =>
+    createTicketRecordInTransaction({
+      db: tx,
+      requesterId: input.requesterId,
+      body,
+      requestNumber,
+    }),
+  );
+}
+
+async function createTicketRecordInTransaction(input: {
+  db: DbTransaction;
+  requesterId: string;
+  body: string;
+  requestNumber: string;
+}) {
   const [insertedTicket] = await input.db
     .insert(tickets)
     .values({
-      requestNumber,
-      title: generateTitle(body),
+      requestNumber: input.requestNumber,
+      title: generateTitle(input.body),
       requesterId: input.requesterId,
     })
     .returning();
@@ -67,7 +84,7 @@ export async function createTicketRecord(input: { db: TicketServiceDb; requester
     .values({
       ticketId: ticket.id,
       senderId: input.requesterId,
-      body,
+      body: input.body,
     })
     .returning();
   const message = requireReturnedRow(insertedMessage, "message");
@@ -76,23 +93,42 @@ export async function createTicketRecord(input: { db: TicketServiceDb; requester
 }
 
 export async function addMessageRecord(input: {
-  db: TicketServiceDb;
+  db: DbClient;
   ticketId: string;
   senderId: string;
   body: string;
 }) {
   const body = normalizeTicketBody(input.body);
   const now = new Date();
+
+  return input.db.transaction((tx) =>
+    addMessageRecordInTransaction({
+      db: tx,
+      ticketId: input.ticketId,
+      senderId: input.senderId,
+      body,
+      updatedAt: now,
+    }),
+  );
+}
+
+async function addMessageRecordInTransaction(input: {
+  db: DbTransaction;
+  ticketId: string;
+  senderId: string;
+  body: string;
+  updatedAt: Date;
+}) {
   const [insertedMessage] = await input.db
     .insert(messages)
     .values({
       ticketId: input.ticketId,
       senderId: input.senderId,
-      body,
+      body: input.body,
     })
     .returning();
 
-  await input.db.update(tickets).set({ updatedAt: now }).where(eq(tickets.id, input.ticketId));
+  await input.db.update(tickets).set({ updatedAt: input.updatedAt }).where(eq(tickets.id, input.ticketId));
 
   return requireReturnedRow(insertedMessage, "message");
 }
