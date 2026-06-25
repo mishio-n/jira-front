@@ -2,7 +2,7 @@ export type Role = "requester" | "infra";
 
 export type TicketStatus = "New" | "In Progress" | "Waiting for User" | "Done";
 
-export type MessageRole = Role | "system";
+export type MessageRole = Role;
 
 export type User = {
   id: string;
@@ -17,15 +17,18 @@ export type Attachment = {
   name: string;
   size: number;
   type: string;
+  downloadUrl?: string;
 };
 
 export type Message = {
   id: string;
   ticketId: string;
   senderId: string;
+  senderName: string;
   senderRole: MessageRole;
   body: string;
   createdAt: string;
+  attachments: Attachment[];
 };
 
 export type Ticket = {
@@ -35,7 +38,9 @@ export type Ticket = {
   body: string;
   status: TicketStatus;
   requesterId: string;
+  requesterName: string;
   assigneeId?: string;
+  assigneeName?: string;
   createdAt: string;
   updatedAt: string;
   attachments: Attachment[];

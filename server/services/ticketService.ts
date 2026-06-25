@@ -1,7 +1,7 @@
 import { asc, desc, eq } from "drizzle-orm";
 import type { ApiStatus, ApiTicketDetail, ApiTicketSummary, ApiUser } from "../api/types.js";
 import { allocateRequestNumber, type DbClient } from "../db/client.js";
-import { messages, ticketReads, tickets, users } from "../db/schema.js";
+import { attachments, messages, ticketReads, tickets, users } from "../db/schema.js";
 import { generateTitle } from "../domain/title.js";
 
 export type DbStatus = "new" | "in_progress" | "waiting_for_user" | "done";
@@ -133,6 +133,28 @@ async function addMessageRecordInTransaction(input: {
   return requireReturnedRow(insertedMessage, "message");
 }
 
+export async function addAttachmentRecords(
+  db: TicketServiceDb,
+  input: {
+    messageId: string;
+    files: Array<{
+      originalName: string;
+      storedName: string;
+      mimeType: string;
+      sizeBytes: number;
+    }>;
+  },
+) {
+  if (input.files.length === 0) {
+    return [];
+  }
+
+  return db
+    .insert(attachments)
+    .values(input.files.map((file) => ({ messageId: input.messageId, ...file })))
+    .returning();
+}
+
 export async function markTicketRead(input: { db: TicketServiceDb; ticketId: string; userId: string }) {
   const lastReadAt = new Date();
 
@@ -147,6 +169,32 @@ export async function markTicketRead(input: { db: TicketServiceDb; ticketId: str
       target: [ticketReads.ticketId, ticketReads.userId],
       set: { lastReadAt },
     });
+}
+
+export async function updateTicketAssignment(input: { db: TicketServiceDb; ticketId: string; assigneeId: string | null }) {
+  const [updatedTicket] = await input.db
+    .update(tickets)
+    .set({ assigneeId: input.assigneeId, updatedAt: new Date() })
+    .where(eq(tickets.id, input.ticketId))
+    .returning();
+
+  return requireReturnedRow(updatedTicket, "ticket");
+}
+
+export async function updateTicketStatus(input: { db: TicketServiceDb; ticketId: string; status: ApiStatus }) {
+  const [updatedTicket] = await input.db
+    .update(tickets)
+    .set({ status: mapStatusToDb(input.status), updatedAt: new Date() })
+    .where(eq(tickets.id, input.ticketId))
+    .returning();
+
+  return requireReturnedRow(updatedTicket, "ticket");
+}
+
+export async function getAttachmentRecord(input: { db: TicketServiceDb; attachmentId: string }) {
+  return input.db.query.attachments.findFirst({
+    where: eq(attachments.id, input.attachmentId),
+  });
 }
 
 export async function listTicketSummaries(input: {

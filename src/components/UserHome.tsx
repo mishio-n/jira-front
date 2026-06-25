@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import type { Attachment, Ticket, User } from "../domain/types";
+import type { Ticket, User } from "../domain/types";
 
 type UserHomeProps = {
   currentUser: User;
   recentTickets: Ticket[];
-  onSubmit: (body: string, attachments: Attachment[]) => void;
+  onSubmit: (body: string, attachments: File[]) => void;
   onOpenTicket: (ticketId: string) => void;
 };
 
@@ -29,7 +29,7 @@ export function UserHome({ currentUser, recentTickets, onSubmit, onOpenTicket }:
   const errorId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [body, setBody] = useState("");
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [attachments, setAttachments] = useState<File[]>([]);
   const [error, setError] = useState("");
 
   function handleBodyChange(event: ChangeEvent<HTMLTextAreaElement>) {
@@ -42,14 +42,7 @@ export function UserHome({ currentUser, recentTickets, onSubmit, onOpenTicket }:
 
   function handleFilesChange(event: ChangeEvent<HTMLInputElement>) {
     const selectedFiles = Array.from(event.target.files ?? []);
-    setAttachments(
-      selectedFiles.map((file, index) => ({
-        id: `selected-${file.name}-${file.lastModified}-${index}`,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-      })),
-    );
+    setAttachments(selectedFiles);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -112,7 +105,7 @@ export function UserHome({ currentUser, recentTickets, onSubmit, onOpenTicket }:
 
           <div className="field">
             <label htmlFor="inquiry-files">添付ファイル</label>
-            <p className="hint">ファイル本体は送信せず、名前・サイズ・種類だけをデモ用に保持します。</p>
+            <p className="hint">スクリーンショットやログを添付できます。</p>
             <input
               ref={fileInputRef}
               id="inquiry-files"
@@ -125,7 +118,7 @@ export function UserHome({ currentUser, recentTickets, onSubmit, onOpenTicket }:
             {attachments.length > 0 ? (
               <ul className="attachment-list" aria-label="選択した添付ファイル">
                 {attachments.map((attachment) => (
-                  <li key={attachment.id}>
+                  <li key={`${attachment.name}-${attachment.lastModified}`}>
                     <span>{attachment.name}</span>
                     <small>{formatKilobytes(attachment.size)}</small>
                   </li>

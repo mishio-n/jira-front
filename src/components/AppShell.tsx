@@ -1,13 +1,13 @@
-import { ClipboardList, GitCompare, Inbox, PenLine, ServerCog, Shield, UserRound } from "lucide-react";
+import { ClipboardList, Inbox, Network, PenLine, ServerCog, Shield, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role, User } from "../domain/types";
 
-export type View = "new" | "user-list" | "user-detail" | "infra-console" | "jira-alternative";
+export type View = "new" | "user-list" | "user-detail" | "infra-console" | "architecture";
 
 type AppShellProps = {
   activeRole: Role;
   activeView: View;
-  currentUser: User;
+  currentUser?: User;
   onRoleChange: (role: Role) => void;
   onViewChange: (view: View) => void;
   children: ReactNode;
@@ -38,10 +38,10 @@ const viewItems: Array<{
     icon: ServerCog,
   },
   {
-    view: "jira-alternative",
-    label: "Jira運用案",
-    description: "JSM併用モデルの比較",
-    icon: GitCompare,
+    view: "architecture",
+    label: "構成と将来拡張",
+    description: "ローカルDB構成と発展案",
+    icon: Network,
   },
 ];
 
@@ -60,16 +60,16 @@ export function AppShell({
           <ClipboardList aria-hidden="true" size={24} />
           <div>
             <p>Infra Help Desk</p>
-            <h1>JSM User Front Demo</h1>
+            <h1>Inquiry Desk Demo</h1>
           </div>
         </div>
 
         <div className="identity" aria-label="現在のログインユーザー">
           <UserRound aria-hidden="true" size={20} />
           <div>
-            <strong>{currentUser.name}</strong>
+            <strong>{currentUser?.name ?? "読み込み中"}</strong>
             <span>
-              {currentUser.department} / {currentUser.email}
+              {currentUser ? `${currentUser.department} / ${currentUser.email}` : "ローカルDBへ接続中"}
             </span>
           </div>
         </div>

@@ -1,85 +1,97 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  addMessage,
+  createTicket,
+  fetchTicketDetail,
+  fetchTickets,
+  fetchUsers,
+  updateTicket,
+} from "./api/client";
 import { AppShell, type View } from "./components/AppShell";
 import { InfraConsole } from "./components/InfraConsole";
-import { JiraAlternative } from "./components/JiraAlternative";
 import { MetaRow } from "./components/MetaRow";
 import { StatusBadge } from "./components/StatusBadge";
+import { SystemArchitecture } from "./components/SystemArchitecture";
 import { TicketDetail } from "./components/TicketDetail";
 import { UserHome } from "./components/UserHome";
 import { UserTickets } from "./components/UserTickets";
-import { infraUsers, requesterUser, seedTickets } from "./domain/fixtures";
-import { addMessage, assignTicket, changeStatus, createTicket, markRead } from "./domain/ticketService";
-import type { Attachment, Role, Ticket, TicketStatus } from "./domain/types";
-
-const users = [requesterUser, ...infraUsers];
+import type { Role, Ticket, TicketStatus, User } from "./domain/types";
 
 const viewLabels: Record<View, string> = {
   new: "新規問い合わせ",
   "user-list": "自分の問い合わせ",
   "user-detail": "問い合わせ詳細",
   "infra-console": "インフラコンソール",
-  "jira-alternative": "Jira運用案",
+  architecture: "構成と将来拡張",
 };
-
-function getMaxTicketNumber(tickets: Ticket[]) {
-  return tickets.reduce((maxNumber, ticket) => {
-    const ticketNumber = Number(ticket.key.replace(/^INFRA-/u, ""));
-    return Number.isFinite(ticketNumber) ? Math.max(maxNumber, ticketNumber) : maxNumber;
-  }, 1023);
-}
 
 export default function App() {
   const [activeRole, setActiveRole] = useState<Role>("requester");
   const [activeView, setActiveView] = useState<View>("new");
-  const [tickets, setTickets] = useState<Ticket[]>(seedTickets);
-  const [selectedTicketId, setSelectedTicketId] = useState<string>(seedTickets[0]?.id ?? "");
-  const nextTicketNumberRef = useRef(getMaxTicketNumber(seedTickets) + 1);
+  const [users, setUsers] = useState<User[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | undefined>();
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const currentUser = useMemo(
-    () => (activeRole === "requester" ? requesterUser : infraUsers[0]),
-    [activeRole],
-  );
-
-  const selectedTicket = useMemo(
-    () => tickets.find((ticket) => ticket.id === selectedTicketId),
-    [selectedTicketId, tickets],
-  );
+  const requesterUser = useMemo(() => users.find((user) => user.role === "requester"), [users]);
+  const infraUsers = useMemo(() => users.filter((user) => user.role === "infra"), [users]);
+  const currentUser = activeRole === "requester" ? requesterUser : infraUsers[0];
 
   const userTickets = useMemo(
-    () => tickets.filter((ticket) => ticket.requesterId === requesterUser.id),
-    [tickets],
+    () => tickets.filter((ticket) => ticket.requesterId === requesterUser?.id),
+    [requesterUser?.id, tickets],
   );
 
-  function markTicketRead(ticketId: string, role: Role) {
-    setTickets((currentTickets) => {
-      const ticketIndex = currentTickets.findIndex((ticket) => ticket.id === ticketId);
-      if (ticketIndex < 0) {
-        return currentTickets;
-      }
-
-      const readTicket = markRead(currentTickets[ticketIndex], role);
-      if (readTicket === currentTickets[ticketIndex]) {
-        return currentTickets;
-      }
-
-      return currentTickets.map((ticket, index) => (index === ticketIndex ? readTicket : ticket));
-    });
-  }
+  useEffect(() => {
+    void initialize();
+  }, []);
 
   useEffect(() => {
-    if (!selectedTicketId) {
+    if (!currentUser) {
+      return;
+    }
+    void refreshTickets(activeRole);
+  }, [activeRole, currentUser?.id]);
+
+  async function initialize() {
+    setIsLoading(true);
+    try {
+      const loadedUsers = await fetchUsers();
+      setUsers(loadedUsers);
+      setError("");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function refreshTickets(role: Role) {
+    const viewer = role === "requester" ? requesterUser : infraUsers[0];
+    if (!viewer) {
       return;
     }
 
-    if (activeView === "user-detail") {
-      markTicketRead(selectedTicketId, "requester");
-      return;
-    }
+    const scope = role === "infra" ? "all" : "mine";
+    const loadedTickets = await fetchTickets({ viewerId: viewer.id, scope, viewerRole: role });
+    setTickets(loadedTickets);
 
-    if (activeView === "infra-console") {
-      markTicketRead(selectedTicketId, "infra");
+    if (!selectedTicket && loadedTickets[0]) {
+      setSelectedTicket(loadedTickets[0]);
     }
-  }, [activeView, selectedTicketId]);
+  }
+
+  function replaceSelectedTicket(ticket: Ticket) {
+    setSelectedTicket(ticket);
+    setTickets((currentTickets) => {
+      const exists = currentTickets.some((item) => item.id === ticket.id);
+      if (!exists) {
+        return [ticket, ...currentTickets];
+      }
+      return currentTickets.map((item) => (item.id === ticket.id ? { ...item, ...ticket } : item));
+    });
+  }
 
   function handleRoleChange(role: Role) {
     setActiveRole(role);
@@ -98,94 +110,69 @@ export default function App() {
     setActiveView(view);
   }
 
-  function handleRefreshSeed() {
-    setTickets([...seedTickets]);
-    setSelectedTicketId(seedTickets[0]?.id ?? "");
-  }
-
-  function handleSelectSeed() {
-    if (tickets.length === 0) {
+  async function handleSubmitInquiry(body: string, attachments: File[]) {
+    if (!requesterUser) {
       return;
     }
 
-    const currentIndex = tickets.findIndex((ticket) => ticket.id === selectedTicket?.id);
-    const nextTicket = tickets[(currentIndex + 1) % tickets.length];
-    setSelectedTicketId(nextTicket.id);
-  }
-
-  function handleSubmitInquiry(body: string, attachments: Attachment[]) {
-    const nextNumber = nextTicketNumberRef.current;
-    nextTicketNumberRef.current += 1;
-
-    const newTicket = createTicket({
-      body,
-      requester: requesterUser,
-      nextNumber,
-      attachments,
-      now: new Date().toISOString(),
-    });
-
-    setTickets((currentTickets) => [newTicket, ...currentTickets]);
-    setSelectedTicketId(newTicket.id);
+    const ticket = await createTicket({ requesterId: requesterUser.id, body, attachments });
+    replaceSelectedTicket(ticket);
     setActiveRole("requester");
     setActiveView("user-detail");
+    await refreshTickets("requester");
   }
 
-  function updateTicket(updatedTicket: Ticket) {
-    setTickets((currentTickets) =>
-      currentTickets.map((ticket) => (ticket.id === updatedTicket.id ? updatedTicket : ticket)),
-    );
-  }
-
-  function replyToTicket(ticketId: string, body: string) {
-    const ticket = tickets.find((item) => item.id === ticketId);
-    if (!ticket) {
+  async function replyToTicket(ticketId: string, body: string, attachments: File[]) {
+    if (!currentUser) {
       return;
     }
 
-    updateTicket(
-      addMessage({
-        ticket,
-        sender: currentUser,
-        body,
-        now: new Date().toISOString(),
-      }),
-    );
+    const ticket = await addMessage({
+      ticketId,
+      senderId: currentUser.id,
+      senderRole: activeRole,
+      body,
+      attachments,
+    });
+    replaceSelectedTicket(ticket);
+    await refreshTickets(activeRole);
   }
 
-  function assignSelectedTicket(ticketId: string, assigneeId: string) {
-    const ticket = tickets.find((item) => item.id === ticketId);
-    if (!ticket) {
+  async function assignSelectedTicket(ticketId: string, assigneeId: string) {
+    if (!currentUser) {
       return;
     }
-
-    updateTicket(assignTicket(ticket, assigneeId, new Date().toISOString()));
+    const ticket = await updateTicket({
+      ticketId,
+      viewerId: currentUser.id,
+      viewerRole: activeRole,
+      assigneeId,
+    });
+    replaceSelectedTicket(ticket);
+    await refreshTickets(activeRole);
   }
 
-  function changeSelectedStatus(ticketId: string, status: TicketStatus) {
-    const ticket = tickets.find((item) => item.id === ticketId);
-    if (!ticket) {
+  async function changeSelectedStatus(ticketId: string, status: TicketStatus) {
+    if (!currentUser) {
       return;
     }
-
-    updateTicket(changeStatus(ticket, status, new Date().toISOString()));
+    const ticket = await updateTicket({ ticketId, viewerId: currentUser.id, viewerRole: activeRole, status });
+    replaceSelectedTicket(ticket);
+    await refreshTickets(activeRole);
   }
 
-  function handleOpenTicket(ticketId: string) {
-    setSelectedTicketId(ticketId);
-    if (activeRole === "infra") {
-      markTicketRead(ticketId, "infra");
-      setActiveView("infra-console");
+  async function handleOpenTicket(ticketId: string) {
+    if (!currentUser) {
       return;
     }
-
-    markTicketRead(ticketId, "requester");
-    setActiveView("user-detail");
+    const ticket = await fetchTicketDetail({ ticketId, viewerId: currentUser.id, viewerRole: activeRole });
+    replaceSelectedTicket(ticket);
+    setActiveView(activeRole === "infra" ? "infra-console" : "user-detail");
+    await refreshTickets(activeRole);
   }
 
-  function handleSelectInfraTicket(ticketId: string) {
-    setSelectedTicketId(ticketId);
-    markTicketRead(ticketId, "infra");
+  async function handleSelectInfraTicket(ticketId: string) {
+    await handleOpenTicket(ticketId);
   }
 
   function renderPlaceholder() {
@@ -193,7 +180,7 @@ export default function App() {
       <section className="panel" aria-labelledby="placeholder-title">
         <div className="panel-heading">
           <div>
-            <p className="eyebrow">Task 3 placeholder</p>
+            <p className="eyebrow">Local persistent demo</p>
             <h2 id="placeholder-title">{viewLabels[activeView]}</h2>
           </div>
           {selectedTicket ? <StatusBadge status={selectedTicket.status} /> : null}
@@ -202,35 +189,42 @@ export default function App() {
         <dl className="meta-list">
           <MetaRow label="現在のビュー">{activeView}</MetaRow>
           <MetaRow label="問い合わせ件数">{tickets.length}件</MetaRow>
-          <MetaRow label="選択中のキー">{selectedTicket?.key ?? "未選択"}</MetaRow>
+          <MetaRow label="選択中の番号">{selectedTicket?.key ?? "未選択"}</MetaRow>
           <MetaRow label="現在のロール">
             {activeRole === "requester" ? "利用者" : "インフラ担当者"}
           </MetaRow>
         </dl>
-
-        <div className="placeholder-copy">
-          <p>
-            このパネルは後続タスクの画面実装までの仮表示です。ロール、ビュー、問い合わせ状態のルーティングだけをここで確認できます。
-          </p>
-        </div>
-
-        <div className="button-row">
-          <button type="button" className="primary-action" onClick={handleRefreshSeed}>
-            シードを再読込
-          </button>
-          <button type="button" className="secondary-action" onClick={handleSelectSeed}>
-            シードを選択
-          </button>
-        </div>
       </section>
     );
   }
 
   function renderActiveView() {
+    if (isLoading || !currentUser) {
+      return (
+        <section className="panel">
+          <div className="empty-state">
+            <strong>読み込み中</strong>
+            <p>ローカルDBからデモデータを取得しています。</p>
+          </div>
+        </section>
+      );
+    }
+
+    if (error) {
+      return (
+        <section className="panel">
+          <div className="empty-state">
+            <strong>APIに接続できません</strong>
+            <p>{error}</p>
+          </div>
+        </section>
+      );
+    }
+
     if (activeView === "new") {
       return (
         <UserHome
-          currentUser={requesterUser}
+          currentUser={currentUser}
           recentTickets={userTickets.slice(0, 5)}
           onSubmit={handleSubmitInquiry}
           onOpenTicket={handleOpenTicket}
@@ -266,8 +260,8 @@ export default function App() {
       );
     }
 
-    if (activeView === "jira-alternative") {
-      return <JiraAlternative />;
+    if (activeView === "architecture") {
+      return <SystemArchitecture />;
     }
 
     return renderPlaceholder();
@@ -285,3 +279,8 @@ export default function App() {
     </AppShell>
   );
 }
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Unknown error";
+}
+

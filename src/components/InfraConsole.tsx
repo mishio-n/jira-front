@@ -12,7 +12,7 @@ type InfraConsoleProps = {
   onSelectTicket: (ticketId: string) => void;
   onAssign: (ticketId: string, assigneeId: string) => void;
   onStatusChange: (ticketId: string, status: TicketStatus) => void;
-  onReply: (ticketId: string, body: string) => void;
+  onReply: (ticketId: string, body: string, attachments: File[]) => void;
 };
 
 const statuses: TicketStatus[] = ["New", "In Progress", "Waiting for User", "Done"];
